@@ -83,6 +83,21 @@ export default function TopicModal({ onClose, onAdd, existingTopics, colorIndex 
         }),
       });
 
+      if (res.status === 503) {
+        // Keep the normal confirmation step. The original query works without AI.
+        setPreview({
+          shortLabel: trimmed.slice(0, 12).replace(/[\uD800-\uDBFF]$/, "").trimEnd(),
+          icon: "☆",
+          searchQueries: [trimmed],
+          description: "Track articles matching your original search.",
+        });
+        setError("AI suggestions are unavailable. You can save your search as a topic.");
+        setStep("preview");
+        return;
+      }
+      if (res.status === 401) {
+        throw new Error("Please reload the page and sign in to create a topic.");
+      }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${res.status}`);
@@ -199,6 +214,7 @@ export default function TopicModal({ onClose, onAdd, existingTopics, colorIndex 
           {/* Preview step */}
           {step === "preview" && preview && (
             <div className="space-y-4">
+              {error && <p role="status" className="text-sm text-(--text-secondary)">{error}</p>}
               {/* Label + icon */}
               <div className="flex items-center gap-3">
                 <span
@@ -238,7 +254,7 @@ export default function TopicModal({ onClose, onAdd, existingTopics, colorIndex 
               {/* Actions */}
               <div className="flex gap-2 pt-1">
                 <button
-                  onClick={() => { setStep("input"); setPreview(null); }}
+                  onClick={() => { setStep("input"); setPreview(null); setError(null); }}
                   className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200"
                   style={{
                     background: "transparent",

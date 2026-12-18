@@ -13,7 +13,7 @@ export default function ComparisonDemo({ example, coverageStories = [] }: {
 }) {
   const live = eligibleComparisonExample(example);
   if (!live) return <section className="sl-band sl-compare" id="compare">
-    <div className="sl-wrap"><CoveragePreview stories={coverageStories} /></div>
+    <div className="sl-wrap"><CoveragePreview landing stories={coverageStories} /></div>
   </section>;
   const record = comparisonProvenance(live);
   const generatedDate = new Date(live.generatedAt).toLocaleDateString("en-US", {

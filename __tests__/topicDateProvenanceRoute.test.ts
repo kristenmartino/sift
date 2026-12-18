@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 const mockCreate = jest.fn();
 const mockSearch = jest.fn();
+const mockKeyword = jest.fn();
 const mockInsert = jest.fn();
 const mockEmbed = jest.fn();
 
@@ -11,6 +12,7 @@ jest.mock("@anthropic-ai/sdk", () => ({
   default: jest.fn().mockImplementation(() => ({ messages: { create: mockCreate } })),
 }));
 jest.mock("@/lib/db", () => ({
+  searchArticlesByKeyword: (...args: unknown[]) => mockKeyword(...args),
   searchArticlesByEmbedding: (...args: unknown[]) => mockSearch(...args),
   insertArticle: (...args: unknown[]) => mockInsert(...args),
   getOutletProfilesMap: async () => new Map(),
@@ -30,6 +32,7 @@ import { GET } from "@/app/api/news/topic/route";
 beforeEach(() => {
   jest.clearAllMocks();
   mockSearch.mockResolvedValue([]);
+  mockKeyword.mockResolvedValue([]);
   mockInsert.mockResolvedValue(undefined);
   mockEmbed.mockImplementation(async (texts: string[]) => texts.map(() => [1, 0]));
   mockCreate.mockResolvedValue({ usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: "text", text: JSON.stringify([{
@@ -70,4 +73,37 @@ it.each([true, false])("cached search flag %s controls whether a stored timestam
   expect(articles.map((article: { publishedDate: string | null }) => article.publishedDate))
     .toEqual(Array(3).fill(fromSearch ? null : "2020-01-02T03:04:05.000Z"));
   expect(mockCreate).not.toHaveBeenCalled();
+});
+
+it("falls back to stored keyword results without another paid call", async () => {
+  mockEmbed.mockRejectedValueOnce(new Error("budget unavailable"));
+  mockKeyword.mockResolvedValue([{
+    id: "test", title: "Ocean tides", summary: "Fictional tides",
+    source_url: "https://example.com/tides", source_name: "QA source", category: "science",
+    published_date: new Date(), from_search: true, created_at: new Date(), image_url: null, read_time: 1,
+  }]);
+  const events = await result("Ocean%20tides");
+  expect(mockKeyword).toHaveBeenCalledWith("Ocean tides", 10);
+  expect(events.map(e => e.event)).toEqual(["results", "done"]);
+  expect(events[0].data.source).toBe("keyword");
+  expect(events[0].data.articles[0].publishedDate).toBeNull();
+  expect(events[1].data).toMatchObject({ keywordOnly: true, fallbackUsed: false });
+  expect(mockSearch).not.toHaveBeenCalled();
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+it("finishes a zero-match keyword query without suggesting a web search is running", async () => {
+  mockEmbed.mockRejectedValueOnce(new Error("provider unavailable"));
+  const events = await result("no-matches");
+  expect(events).toEqual([{ event: "done", data: {
+    keywordOnly: true, matchQuality: "weak", query: "no-matches", fallbackUsed: false,
+  } }]);
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+it("reports a real storage failure instead of claiming zero matches", async () => {
+  mockEmbed.mockRejectedValueOnce(new Error("provider unavailable"));
+  mockKeyword.mockRejectedValueOnce(new Error("storage unavailable"));
+  const events = await result("storage-error");
+  expect(events.map(e => e.event)).toEqual(["error"]);
 });

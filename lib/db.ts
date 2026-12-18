@@ -678,6 +678,24 @@ function toVectorString(embedding: number[]): string {
   return `[${embedding.join(",")}]`;
 }
 
+/** Indexed search of stored articles, independent of paid providers. */
+export async function searchArticlesByKeyword(query: string, limit = 10): Promise<DbArticle[]> {
+  const result = await pool.query<DbArticle>(
+    `SELECT a.id, a.title, a.summary, a.source_url, a.source_name, a.image_url,
+            a.category, a.published_date, a.from_search, a.read_time, a.why_it_matters,
+            a.importance_score, a.context_primer, a.reading_levels, a.created_at,
+            a.tone, a.is_opinion, a.is_roundup, a.genre
+       FROM articles a
+       CROSS JOIN plainto_tsquery('english', $1) AS q(terms)
+      WHERE ${TERM_MATCH_TSV} @@ q.terms
+      ORDER BY a.published_date DESC NULLS LAST,
+               ts_rank(${TERM_MATCH_TSV}, q.terms) DESC, a.id
+      LIMIT $2`,
+    [query, limit]
+  );
+  return result.rows;
+}
+
 export async function searchArticlesByEmbedding(
   embedding: number[],
   similarityThreshold = 0.35,

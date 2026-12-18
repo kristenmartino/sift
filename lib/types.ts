@@ -922,10 +922,11 @@ export interface OrgFundingEdges {
 
 export interface SSEResultsEvent {
   articles: Article[];
-  source: "vector" | "web-search";
+  source: "vector" | "keyword" | "web-search";
 }
 
 export interface SSEDoneEvent {
+  keywordOnly?: boolean;
   matchQuality: "strong" | "weak";
   fallbackUsed: boolean;
   query: string;

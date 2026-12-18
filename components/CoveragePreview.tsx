@@ -10,7 +10,7 @@ import type { Story } from "@/lib/types";
 import { OutletChip } from "./primitives";
 
 /** An evidence-backed reading preview, never a substitute for claim analysis. */
-export default function CoveragePreview({ stories, draft }: { stories: Story[]; draft?: CompareDraft }) {
+export default function CoveragePreview({ stories, draft, landing = false }: { stories: Story[]; draft?: CompareDraft; landing?: boolean }) {
   const compareSources = useCompareSources();
   const candidate = stories.map((story) => ({ story, units: buildSourceUnits(story.framings, story.articles).filter((unit) => unit.articles.some((article) => article.sourceUrl)) }))
     .find(({ units }) => units.length >= 2);
@@ -27,10 +27,10 @@ export default function CoveragePreview({ stories, draft }: { stories: Story[]; 
     <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
       <div><p className="text-kicker uppercase text-(--accent) font-semibold">Explore the reporting</p>
         <h2 className="font-heading text-2xl font-bold mt-2">One story, several sources.</h2>
-        <p className="text-sm text-(--text-secondary) mt-2 max-w-[60ch]">Read the original coverage below. Sign in to request a comparison of shared claims and differences across selected outlets.</p>
+        <p className="text-sm text-(--text-secondary) mt-2 max-w-[60ch]">Read the original coverage below. {landing ? "Comparisons are available to signed-in readers." : "Sign in to request a comparison of shared claims and differences across selected outlets."}</p>
       </div>
       <div className="shrink-0">
-        {signInHref ? <Link href={signInHref} className="inline-block px-4 py-2.5 rounded-[8px] bg-(--accent) text-white text-sm font-semibold no-underline">{hasDraft ? "Sign in to compare your topic →" : "Sign in to compare →"}</Link>
+        {signInHref ? <Link href={signInHref} className="inline-block px-4 py-2.5 rounded-[8px] bg-(--accent) text-white text-sm font-semibold no-underline">{landing ? (candidate ? "Compare coverage →" : "Open Sift →") : hasDraft ? "Sign in to compare your topic →" : "Sign in to compare →"}</Link>
           : <p className="text-sm text-(--text-secondary) max-w-[32ch]">Enter a topic of 3–200 characters and select two to five outlets above to continue.</p>}
         {hasDraft && signInHref && <p className="text-xs text-(--text-secondary) mt-2 max-w-[32ch]">Your topic and selected outlets will be kept after sign-in.</p>}
       </div>

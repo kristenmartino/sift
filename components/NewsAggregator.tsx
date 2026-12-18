@@ -140,6 +140,7 @@ function NewsAggregatorContent({ userId, authSlot }: NewsAggregatorProps) {
     slow: topicSlow,
     matchQuality,
     fallbackUsed,
+    keywordOnly,
     query: topicQuery,
     search: searchTopic,
     clear: clearTopicSearch,
@@ -1018,6 +1019,11 @@ function NewsAggregatorContent({ userId, authSlot }: NewsAggregatorProps) {
                         ? `${activeCustomTopic.icon} ${activeCustomTopic.shortLabel}`
                         : activeCatLabel}
                 </h2>
+                {(searchMode || customTopicMode) && keywordOnly && (
+                  <p role="status" className="text-xs mt-1 text-(--text-secondary)">
+                    Searched stored headlines and summaries by keyword. AI search is temporarily unavailable.
+                  </p>
+                )}
                 {activeCustomTopic && (
                   <p className="text-xs mt-1 text-(--text-tertiary)">
                     {activeCustomTopic.description}

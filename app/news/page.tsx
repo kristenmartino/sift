@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import NewsAggregator from "@/components/NewsAggregator";
 import AuthButtons from "@/components/AuthButtons";
@@ -54,9 +55,12 @@ export default async function NewsPage() {
   const userId = clerkEnabled ? (await auth()).userId ?? null : null;
   const compareSources = compareSourcesFromMap(await getOutletProfilesMap());
 
-  return (
+  const reader = (
     <Suspense fallback={<NewsLoading />}>
       <NewsAggregator userId={userId} authSlot={<AuthButtons />} compareSources={compareSources} />
     </Suspense>
   );
+  // Keep the session fresh for bookmarks and topic edits in a long-lived tab.
+  // Public readers still load the feed without the Clerk client.
+  return userId ? <ClerkProvider>{reader}</ClerkProvider> : reader;
 }
