@@ -81,3 +81,11 @@ it('keeps the preview candidate action for a blank draft', () => {
   const returnTo = new URL(link.searchParams.get('redirect_url')!, 'https://sift.example');
   expect(returnTo.searchParams.get('compare')).toBe(story.headline);
 });
+
+it('keeps the comparison target without assuming the landing visitor is signed out', () => {
+  render(<CoveragePreview landing stories={[story]} />);
+  const link = new URL(screen.getByRole('link', { name: /Compare coverage/ }).getAttribute('href')!, 'https://sift.example');
+  const returnTo = new URL(link.searchParams.get('redirect_url')!, 'https://sift.example');
+  expect(returnTo.searchParams.get('compare')).toBe(story.headline);
+  expect(screen.queryByText(/Sign in to compare/)).toBeNull();
+});

@@ -383,6 +383,7 @@ interface TopicSearchState {
   slow: boolean;
   matchQuality: "strong" | "weak" | null;
   fallbackUsed: boolean;
+  keywordOnly?: boolean;
   query: string | null;
 }
 
@@ -473,6 +474,7 @@ export function useTopicSearch() {
               slow: false,
               matchQuality: d.matchQuality,
               fallbackUsed: d.fallbackUsed,
+              keywordOnly: d.keywordOnly,
             }));
             break;
           }

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   searchArticlesByEmbedding,
+  searchArticlesByKeyword,
   insertArticle,
   getOutletProfilesMap,
   resolveOutletForSourceName,
@@ -188,18 +189,25 @@ export async function GET(request: NextRequest) {
         const embedStartedAt = Date.now();
         let embedding = getCachedEmbedding(query);
         if (!embedding) {
-          embedding = await embedQuery(query);
-          setCachedEmbedding(query, embedding);
+          try {
+            embedding = await embedQuery(query);
+            setCachedEmbedding(query, embedding);
+          } catch (err) {
+            // Preserve the shared spending limit and avoid a second paid provider.
+            reportError("api.news.topic.embedding", err, { level: "warning" });
+          }
         }
         latencyMsEmbed = Date.now() - embedStartedAt;
 
-        // 2. Vector similarity search in Postgres + outlet map (parallel)
+        // 2. Use the indexed title and summary search when embedding is unavailable.
         const vectorStartedAt = Date.now();
         const [rows, outletMap] = await Promise.all([
-          searchArticlesByEmbedding(embedding, SIMILARITY_THRESHOLD, MAX_RESULTS),
+          embedding
+            ? searchArticlesByEmbedding(embedding, SIMILARITY_THRESHOLD, MAX_RESULTS)
+            : searchArticlesByKeyword(query, MAX_RESULTS),
           getOutletProfilesMap(),
         ]);
-        latencyMsVector = Date.now() - vectorStartedAt;
+        if (embedding) latencyMsVector = Date.now() - vectorStartedAt;
         const entityLinksMap = await getArticleEntityLinks(rows.map((r) => r.id));
 
         // 3. Map DB rows to Article type
@@ -213,20 +221,19 @@ export async function GET(request: NextRequest) {
         // navigate; tooltip just doesn't render).
         await enrichArticleEntityLinks(articles);
 
-        // 4. Stream vector results immediately
+        // 4. Stream the stored results immediately
         if (articles.length > 0) {
           controller.enqueue(
-            sseEvent("results", { articles, source: "vector" })
+            sseEvent("results", { articles, source: embedding ? "vector" : "keyword" })
           );
         }
         totalArticles = articles.length;
-        resultCountVector = articles.length;
+        if (embedding) resultCountVector = articles.length;
 
         // 5. If < 3 results, run Claude web_search fallback — unless the daily
         // AI budget is exhausted (interim cost guard, sift-api#79). The vector
         // results above still stream regardless of the budget decision.
-        if (articles.length < MIN_STRONG_RESULTS) {
-          fallbackUsed = true;
+        if (embedding && articles.length < MIN_STRONG_RESULTS) {
           controller.enqueue(sseEvent("fallback-start", {}));
 
           const fallbackStartedAt = Date.now();
@@ -244,6 +251,7 @@ export async function GET(request: NextRequest) {
               });
 
             if (newArticles.length > 0) {
+              fallbackUsed = true;
               controller.enqueue(
                 sseEvent("results", {
                   articles: newArticles,
@@ -267,7 +275,7 @@ export async function GET(request: NextRequest) {
           totalArticles >= MIN_STRONG_RESULTS ? "strong" : "weak";
 
         controller.enqueue(
-          sseEvent("done", { matchQuality, fallbackUsed, query })
+          sseEvent("done", { matchQuality, fallbackUsed, query, keywordOnly: !embedding })
         );
       } catch (err) {
         reportError("api.news.topic", err, { extra: { query } });
