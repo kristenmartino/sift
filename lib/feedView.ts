@@ -5,6 +5,12 @@ export type FeedOrder = "recommended" | "latest";
 export type FeedWindow = "all" | "day";
 export type FeedFormat = "all" | "groups" | "opinion" | "digests" | "video";
 
+// A full-article GET can finish before the optimistic DELETE commits.
+// Use the same IDs as the saved count, including when a failed edit rolls back.
+export function selectSavedArticles<T extends { id: string }>(pool: T[], saved: ReadonlySet<string>): T[] {
+  return pool.filter(article => saved.has(article.id));
+}
+
 /** Controls apply only to the loaded pool; default order stays untouched. */
 export function selectLoadedFeed(items: FeedItem[], order: FeedOrder, window: FeedWindow, checkedAt: number, format: FeedFormat = "all"): FeedItem[] {
   const timestamp = (item: FeedItem): number => {

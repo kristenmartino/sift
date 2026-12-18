@@ -22,7 +22,7 @@ import ErrorState from "./ErrorState";
 import SiftLogo from "./SiftLogo";
 import CoveragePreview from "./CoveragePreview";
 import FeedControls from "./FeedControls";
-import { selectLoadedFeed, type FeedOrder, type FeedWindow, type FeedFormat } from "@/lib/feedView";
+import { selectSavedArticles, selectLoadedFeed, type FeedOrder, type FeedWindow, type FeedFormat } from "@/lib/feedView";
 import type { Article, CustomTopic, DailyCompareExample, FeedItem, CategoryId } from "@/lib/types";
 
 // Code-split: these surfaces only render on user intent (Cmd+K search,
@@ -378,10 +378,10 @@ function NewsAggregatorContent({ userId, authSlot }: NewsAggregatorProps) {
       return topicArticles;
     }
     if (showBookmarks) {
-      if (userId && bookmarkedArticles.length > 0) {
-        return bookmarkedArticles;
-      }
-      return Object.values(articles).flat().filter((a) => bookmarks.has(a.id));
+      const pool = userId && bookmarkedArticles.length > 0
+        ? bookmarkedArticles
+        : Object.values(articles).flat();
+      return selectSavedArticles(pool, bookmarks);
     }
     return articles[activeCategory] || [];
   }, [articles, activeCategory, showBookmarks, bookmarks, userId, bookmarkedArticles, searchMode, customTopicMode, topicArticles]);
