@@ -1,4 +1,4 @@
-import { selectLoadedFeed } from '@/lib/feedView';
+import { selectLoadedFeed, selectSavedArticles } from '@/lib/feedView';
 import type { FeedItem } from '@/lib/types';
 
 const now = Date.parse('2026-10-26T12:00:00Z');
@@ -49,4 +49,12 @@ it('filters known formats without relabeling unknown articles or reordering matc
   expect(selectLoadedFeed(pool, 'recommended', 'all', now, 'video')).toEqual([video]);
   expect(selectLoadedFeed(pool, 'recommended', 'all', now, 'groups')).toEqual([group, flagGroup, neutralGroup]);
   expect(selectLoadedFeed(pool, 'recommended', 'day', now, 'digests')).toEqual([]);
+});
+
+it('keeps a stale full response from restoring removed cards and supports rollback', () => {
+  const pool = [{ id: 'first' }, { id: 'last' }];
+  expect(selectSavedArticles(pool, new Set(['last']))).toEqual([pool[1]]);
+  expect(selectSavedArticles(pool, new Set())).toEqual([]);
+  expect(selectSavedArticles(pool, new Set(['last', 'first']))).toEqual(pool);
+  expect(pool).toHaveLength(2);
 });
